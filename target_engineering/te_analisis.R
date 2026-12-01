@@ -107,9 +107,11 @@ for (w in c(1, PESOS_TODOS)) {
 if (is.null(preds[["1"]])) stop("Hace falta al menos una corrida terminada de ", EXP_BASE)
 
 # clase_ternaria de 202106: la guarda cada archivo de semilla
-arch_clase <- Sys.glob(file.path(PATH_EXP, c(EXP_BASE, "TE_w*"), "sp_*", "semillas", "pred_*.txt"))
-if (!length(arch_clase)) stop("No encuentro ningun semillas/pred_*.txt")
-clases <- fread(arch_clase[1], select = c("numero_de_cliente", "clase_ternaria"))
+# (primero las ramas: los pred de Exp_0 viejos pueden no tenerla)
+arch_clase <- Sys.glob(file.path(PATH_EXP, c("TE_w*", EXP_BASE), "sp_*", "semillas", "pred_*.txt"))
+arch_clase <- Find(function(f) "clase_ternaria" %in% names(fread(f, nrows = 0)), arch_clase)
+if (is.null(arch_clase)) stop("No encuentro ningun semillas/pred_*.txt con clase_ternaria")
+clases <- fread(arch_clase, select = c("numero_de_cliente", "clase_ternaria"))
 
 preds <- lapply(preds, function(p) merge(clases, p, by = "numero_de_cliente"))
 corridas_de <- function(p) grep("^s[0-9]+$", colnames(p), value = TRUE)

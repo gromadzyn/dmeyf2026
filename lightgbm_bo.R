@@ -16,9 +16,12 @@
 #   cada una corre su rango y todas respaldan en la misma carpeta del bucket.
 # Resultado en ~/dmeyf/exp/Exp_0/. Si se corta, volver a correr: retoma.
 #
-# Hilos: num_threads = 2 (VMs de 2 vCPU: LightGBM escala mal con muchos
-# hilos, 6 VMs de 2 vCPU rinden ~2 veces una de 12). Lo ya corrido con 12
-# hilos se retoma tal cual: la cantidad de hilos solo cambia redondeos.
+# Hilos: num_threads = 2 por defecto (VMs de 2 vCPU: LightGBM escala mal
+# con muchos hilos, 6 VMs de 2 vCPU rinden ~2 veces una de 12). Para usar
+# mas, la variable de entorno DMEYF_HILOS, ej.  DMEYF_HILOS=12 Rscript ...
+# (sirve para terminar rapido una corrida que quedo sola en una VM grande).
+# Lo ya corrido con otra cantidad de hilos se retoma tal cual: la cantidad
+# de hilos solo cambia redondeos.
 #
 # 01 Preprocesamiento
 #    - clase_ternaria
@@ -157,6 +160,10 @@ PARAM$ganancia$error <- -27500 # no BAJA+2 contactado
 # parametros fijos del LightGBM: los de lgbm$fijos del config.yaml de
 # BASELINE_FINAL.ipynb (num_iterations, num_leaves y min_sum_hessian_in_leaf
 # los pone la BO)
+HILOS <- suppressWarnings(as.integer(Sys.getenv("DMEYF_HILOS", "2")))
+if (is.na(HILOS) || HILOS < 1) stop("DMEYF_HILOS tiene que ser un entero >= 1")
+cat("LightGBM con", HILOS, "hilos\n")
+
 PARAM$lgbm$param_fijos <- list(
   boosting = "gbdt",
   objective = "binary",
@@ -166,7 +173,7 @@ PARAM$lgbm$param_fijos <- list(
   boost_from_average = TRUE,
   force_row_wise = TRUE,
   deterministic = TRUE,
-  num_threads = 2L, # VMs de 2 vCPU (lo corrido con 12 hilos se retoma igual)
+  num_threads = HILOS, # 2 o DMEYF_HILOS (lo corrido con otros hilos se retoma igual)
   verbosity = -100,
   max_depth = -1L,
   min_gain_to_split = 0,

@@ -43,6 +43,9 @@ library(data.table)
 PATH_EXP <- file.path(path.expand(Sys.getenv("DMEYF_HOME", "~/dmeyf")), "exp")
 PATH_SALIDA <- file.path(PATH_EXP, "TE_analisis")
 dir.create(PATH_SALIDA, showWarnings = FALSE, recursive = TRUE)
+if (!dir.exists(PATH_SALIDA) || file.access(PATH_SALIDA, 2) != 0) {
+  stop("No puedo escribir en ", PATH_SALIDA, " (permisos o disco lleno: df -h ~)")
+}
 
 EXP_BASE <- "Exp_0" # w = 1
 PESOS <- c(0.75, 0.5, 0.25, 0, 1.5) # fase 1 (diseno original)

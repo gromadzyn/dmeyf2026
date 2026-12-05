@@ -83,6 +83,7 @@ las anteriores): conviene la VM con más CPUs. `wf` y `prod` se reparten entre V
 
 ```bash
 cd ~/dmeyf && git pull
+mkdir -p ~/dmeyf/exp                         # en un clone nuevo no existe y el > del log fallaria
 echo mi-bucket > ~/dmeyf/bucket.txt          # opcional: respaldo en gs://mi-bucket/exp/bm_170383/
 
 # 1. datos (una vez por primigenia)

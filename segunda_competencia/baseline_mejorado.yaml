@@ -1,0 +1,109 @@
+# Configuracion de baseline_mejorado.R (segunda competencia DMEyF 2026)
+# Cada valor tiene al lado de donde sale. La justificacion completa esta en README.md.
+# Los numeros con decimales van con punto y, si son exponenciales, con
+# mantisa decimal (1.0e-4): el paquete yaml de R lee "1e-4" como texto.
+
+experimento: "bm"                 # carpeta exp/bm_<primigenia>[_rapido]
+semilla_primigenia: 170383        # se pisa con DMEYF_PRIMIGENIA
+dataset: "competencia_02_crudo.csv.gz"
+
+ganancia:
+  acierto: 1072500                # BAJA+2 contactado
+  error: -27500                   # cualquier otro contactado
+
+# Esquema de folds de la catedra (diapositiva "Validacion / esquema de folds"):
+# ventana fija, 1 mes de gap, 1 mes de test, retrocediendo un mes por fold.
+#   fold 1: entrena 201905-202104, gap 202105, test 202106
+#   fold 2: entrena 201904-202103, gap 202104, test 202105
+#   fold 3: entrena 201903-202102, gap 202103, test 202104  <- la bayesiana
+#   produccion: entrena 201907-202106, gap 202107, predice 202108
+meses:
+  test_fold1: 202106
+  ventana_meses: 24               # 24 = ventana fija; para la expansiva, agrandarla
+  gap_meses: 1
+  folds_test: 3
+  fold_bo: 3                      # 202104, el mes de "se re pudrio" y de wf-rare
+  future: 202108
+
+undersampling: 0.10               # CONTINUA de los meses de entrenamiento (BF_nuevo)
+
+fe:
+  # cambian de medicion en 202010; borrarlas sumo ~+13 M (ponderacion temporal, grupo A)
+  borrar: ["internet", "tmobile_app", "cmobile_app_trx"]
+  intrames: true                  # +4,6 M, gano en 6/6 primigenias
+  lags: [1, 2, 12]                # 1 y 2 del baseline; 12 de FE historico E3 (+6,7 M, 4/4 meses)
+  media_hist: true                # Exp_24 (German Reintgen), media de los meses previos
+  intervalo_pred: true            # Exp_24, intervalo de prediccion t de Student
+  nivel_confianza: 0.95           # Exp_24
+  ponderar_meses: false           # apagado: la ganancia venia de borrar las 3 variables
+
+bayesiana:
+  init: 12                        # diseno inicial de mlr3mbo (4 x 3 hiperparametros)
+  iteraciones: 18                 # iteraciones "inteligentes": 12 + 18 = 30 evaluaciones
+  kmaldicion: 4                   # Denicolay: "3 o 4" contra la maldicion del ganador
+  ksemillerio: 1
+  ventana_suavizado: 1001         # frollmean centrado de la ganancia acumulada (wf-rare)
+  aviso_borde: 0.05               # top 5 a menos del 5 % de un borde -> aviso en la bitacora
+  hs:                             # enteros -> p_int; log: true -> se busca el exponente (base 10)
+    num_iterations: {min: 128, max: 3000}
+    num_leaves: {min: 32, max: 2048}
+    min_sum_hessian_in_leaf: {min: 1.0e-4, max: 10.0, log: true}
+
+wf:
+  top_bo: 10                      # configuraciones de la bayesiana que pasan al walk-forward
+  top_prod: 5                     # las mejores en promedio de los 3 folds van a produccion
+
+produccion:
+  semillas: 10                    # 5 x 10 = 50 modelos, promedio de probabilidades (Laura)
+  envios: 11000                   # se pisa con DMEYF_ENVIOS; meseta de la 1ra competencia
+  cortes: {desde: 10000, hasta: 12000, paso: 500}
+
+# Parametros fijos de LightGBM: los de config_nuevo.yaml (BF_nuevo) salvo
+# learning_rate (0,05 en vez de 0,005: el "acotado" de Denicolay).
+# num_threads lo pone el script (DMEYF_HILOS o todos los CPUs).
+lgbm:
+  boosting: "gbdt"
+  objective: "binary"
+  metric: "auc"
+  feature_pre_filter: false
+  first_metric_only: false
+  boost_from_average: true
+  force_row_wise: true
+  deterministic: true
+  verbosity: -100
+  max_depth: -1
+  min_gain_to_split: 0.0
+  lambda_l1: 0.0
+  lambda_l2: 0.0
+  max_bin: 31
+  bagging_fraction: 1.0
+  pos_bagging_fraction: 1.0
+  neg_bagging_fraction: 1.0
+  is_unbalance: false
+  scale_pos_weight: 1.0
+  drop_rate: 0.1
+  max_drop: 50
+  skip_drop: 0.5
+  extra_trees: false
+  early_stopping: 0
+  min_data_in_leaf: 0
+  feature_fraction: 0.5
+  feature_fraction_bynode: 0.2
+  learning_rate: 0.05
+
+# DMEYF_RAPIDO=1: prueba de punta a punta. Mismos meses y folds que la
+# corrida real (asi se verifica la tabla), pero con pocos clientes,
+# arboles chicos, 4+2 evaluaciones, 2 configuraciones y 2 semillas.
+rapido:
+  clientes: 5000
+  bayesiana:
+    init: 4                       # el kriging necesita mas puntos que hiperparametros (3)
+    iteraciones: 2
+    hs:
+      num_iterations: {min: 8, max: 32}
+      num_leaves: {min: 4, max: 16}
+  wf:
+    top_bo: 2
+    top_prod: 2
+  produccion:
+    semillas: 2

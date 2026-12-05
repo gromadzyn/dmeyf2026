@@ -500,7 +500,10 @@ etapa_datos <- function() {
     bitacora(paste0("datos: media historica / intervalo de prediccion en ",
                     round(minutos(t1), 1), " min | ", ncol(salida), " columnas"))
     if (RAPIDO) verificar_media_hist(dataset, salida, idx, campos_lag)
-    else verificar_media_hist(dataset, salida, idx, head(campos_lag, 3))
+    # en la corrida real, 3 variables de montos grandes: ahi es donde se veria
+    # un problema de precision en S2 (saldos de 1e7 al cuadrado)
+    else verificar_media_hist(dataset, salida, idx,
+                              intersect(c("mcuentas_saldo", "mpasivos_margen", "Visa_msaldototal"), campos_lag))
   }
 
   rm(dataset, cli)

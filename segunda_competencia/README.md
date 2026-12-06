@@ -11,6 +11,7 @@ con `kmaldicion` y la ganancia suavizada.
 |---|---|
 | `baseline_mejorado.R` | El script: etapas `datos`, `bo`, `wf`, `prod` |
 | `baseline_mejorado.yaml` | Toda la configuración (meses, FE, bayesiana, LightGBM) |
+| `baseline_epic.yaml` | Variante con los hiperparámetros y el semillerío de `wf-epic` (árboles 32 × 32, lr 0,1–1,5, 32 semillas dentro de la BO, maldición 3, 128 semillas en producción) sobre este mismo pipeline. Se usa con `DMEYF_YAML=segunda_competencia/baseline_epic.yaml` y va a `exp/epic_<primigenia>` |
 | `entregas.R` | Arma los archivos de entrega (lo usan los dos scripts) |
 | `ensamblar_primigenias.R` | Promedia las predicciones de varias primigenias |
 

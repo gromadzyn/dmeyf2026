@@ -1023,8 +1023,9 @@ post_bo <- function() {
 # ETAPA wf: chequeo walk-forward
 # =========================================================================
 #
-# El top 10 de la bayesiana se entrena en los 3 folds, con 1 semilla (la
-# primera de la bayesiana, la misma para todos). La bayesiana miro solo
+# El top 10 de la bayesiana se entrena en los 3 folds, con las ksemillerio
+# primeras semillas de la bayesiana (las mismas para todos; con
+# ksemillerio = 1, una sola). La bayesiana miro solo
 # 202104: 202105 y 202106 son meses que no vio. Se eligen los 5 con mejor
 # ganancia promedio en los 3 folds. Cada (configuracion, fold) se guarda en
 # wf/ apenas termina: reanudable y repartible entre VMs (DMEYF_PARTE).
@@ -1039,7 +1040,11 @@ etapa_wf <- function() {
                                 N_EVALS, " evaluaciones", call. = FALSE)
   post_bo()
   top <- fread("BO_top.txt", sep = "\t")
-  semilla_wf <- sortear_primos(config$bayesiana$kmaldicion * config$bayesiana$ksemillerio)[1]
+  # las ksemillerio primeras semillas de la bayesiana (con ksemillerio = 1, una
+  # sola); con arboles chicos (wf-epic) una semilla sola no mide nada
+  semillas_wf <- sortear_primos(config$bayesiana$kmaldicion * config$bayesiana$ksemillerio)[
+    seq_len(config$bayesiana$ksemillerio)]
+  semilla_wf <- paste(semillas_wf, collapse = ";")
 
   dir.create("wf", showWarnings = FALSE)
   trabajos <- CJ(fold = seq_along(FOLDS), rank_bo = top$rank_bo)   # ordenados por fold
@@ -1056,7 +1061,9 @@ etapa_wf <- function() {
       t0 <- Sys.time()
       fila <- top[rank_bo == r]
       hp <- hp_de_fila(fila)
-      g <- ganancia_suave(entrenar_y_predecir(hp, semilla_wf, datos)$prob, datos$clase_test)
+      prob <- 0
+      for (s in semillas_wf) prob <- prob + entrenar_y_predecir(hp, s, datos)$prob
+      g <- ganancia_suave(prob, datos$clase_test)
       res <- data.table(rank_bo = r, iter_bo = fila$iter, fold = k, mes_test = part$test,
                         entrena = paste0(min(part$train), "-", max(part$train)),
                         as.data.table(hp), metrica_bo = fila$metrica,

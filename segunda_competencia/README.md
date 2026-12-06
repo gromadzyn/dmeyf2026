@@ -180,7 +180,7 @@ minutos. En modo rápido la media histórica se verifica contra la función de G
 | Rangos: `num_iterations` 128–3000, `num_leaves` 32–2048, `min_sum_hessian_in_leaf` 1e-4–10 en escala log | La bayesiana busca el exponente (−4 a 1): así explora igual 0,001 que 1 |
 | Aviso de bordes (top 5 a menos del 5 % de un borde) | La cátedra recomienda ampliar el rango en ese caso. Se mide en la escala de búsqueda |
 | Walk-forward del top 10 en 3 folds, se eligen los 5 de mejor promedio | La bayesiana elige mirando un mes. 202105 y 202106 no los vio: el chequeo ataca el "se re pudrió" con 30 entrenamientos extra. El reporte trae también el promedio de esos dos meses solos, porque el fold 3 es el mes que usó la bayesiana para elegir |
-| Semillas: primos sorteados con la primigenia (`generate_primes` + `sample`) | BF_nuevo. Las 4 de la maldición son las 4 primeras de las 10 de producción (mismo sorteo). El walk-forward usa la primera |
+| Semillas: primos sorteados con la primigenia (`generate_primes` + `sample`) | BF_nuevo. Las 4 de la maldición son las 4 primeras de las 10 de producción (mismo sorteo). El walk-forward usa las `ksemillerio` primeras (en esta configuración, la primera) |
 
 ### Producción
 
@@ -198,6 +198,13 @@ minutos. En modo rápido la media histórica se verifica contra la función de G
 - No se cambia la fórmula de ganancia ni la definición de `clase_ternaria`.
 - No se usan pesos para BAJA+1: el experimento colaborativo no mostró mejora.
 - No se eligen hiperparámetros ni corte mirando 202108 (no tiene clase).
+- No se excluyen meses del entrenamiento (problema "Meses de entrenamiento", diapositivas 198–256). Grupo 5B:
+  sacar 202001–202101 (baja proporción de bajas) dio +2,5 M y ganó en 5 de 6 primigenias, pero
+  no es significativo (Wilcoxon p = 0,156; Holm 0,219), y sin ASPO (202003–202012) dio +1,1 M, tampoco
+  significativo; sacar los últimos meses empata (1–3) o pierde (4 o más). Midieron solo 202106 y
+  ellos mismos dicen no saber si se extrapola a agosto. Grupo 5A: sacar 8 meses "rotos" ganó +11,9 M
+  en 202106 pero perdió −8,9 M en 202104: el efecto se da vuelta según el mes. Además, en la ventana
+  fija de 24 meses sacar 202001–202101 deja ~11 meses de entrenamiento.
 
 ### Para tener en cuenta en la defensa
 

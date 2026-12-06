@@ -22,7 +22,7 @@ lanzar sola, en otra VM, y es **reanudable**: si se corta, se relanza igual y si
 | Etapa | Qué hace | Deja |
 |---|---|---|
 | `datos` | Clase ternaria → borra 3 variables → data quality → FE intrames → sortea `azar` y marca las filas → lags/deltas 1, 2 y 12 + media histórica e intervalo, solo de las filas marcadas → caché | `datos/dataset.fst`, `datos/clase_por_mes.txt`, `datos/verificacion_media_hist.txt` |
-| `bo` | Bayesiana (12 + 18 = 30 evaluaciones) en el fold 3 | `BO_log.txt`, `BO_top.txt`, `BO_bordes.txt` |
+| `bo` | Bayesiana (12 + 6 = 18 evaluaciones) en el fold 3 | `BO_log.txt`, `BO_top.txt`, `BO_bordes.txt` |
 | `wf` | Top 10 de la bayesiana × 3 folds, 1 semilla → elige 5 | `wf/`, `WF_log.txt`, `WF_reporte.txt`, `WF_elegidos.txt` |
 | `prod` | 5 elegidos × 10 semillas = 50 modelos, predice 202108 | `pred/`, `prediccion_202108.csv`, `entregas/`, `importancia_top1_s*.txt` |
 
@@ -45,7 +45,7 @@ son la clase positiva, sin pesos.
   dígitos). Al relanzar, mlr3mbo vuelve a proponer los mismos puntos: la semilla se fija
   antes de optimizar y al final de cada evaluación, como la plantilla. Si el punto ya está
   en el log, se devuelve ese valor sin entrenar. Si el punto propuesto no coincide con el
-  log, el script frena. Con 30 evaluaciones en el log, la bayesiana se saltea.
+  log, el script frena. Con 18 evaluaciones en el log, la bayesiana se saltea.
 - **walk-forward y producción**: cada entrenamiento deja su archivo (`wf/wf_fold{k}_top{r}.txt`,
   `pred/pred_top{k}_s{semilla}.rds`), escrito a `.tmp` y renombrado. Lo que ya existe no se
   re-entrena.
@@ -173,7 +173,7 @@ minutos. En modo rápido la media histórica se verifica contra la función de G
 | Bayesiana en un solo fold, el 3 (test 202104) | Mismo mes que Denicolay ("se re pudrió") y wf-rare. Un fold y no 3 para no triplicar el costo |
 | Métrica: ganancia máxima suavizada (media móvil de 1001 envíos) | wf-rare. El máximo crudo cae en un pico de ruido. Se mide la ganancia, no la AUC: es lo que se premia |
 | `kmaldicion = 4` | Denicolay ("3 o 4"). Un punto que supera al mejor se re-entrena con 3 semillas más y se queda con el peor valor: la maldición del ganador |
-| 12 + 18 = 30 evaluaciones, kriging + EI | mlr3mbo como BF_nuevo. 12 = diseño inicial (4 × 3 hiperparámetros) |
+| 12 + 6 = 18 evaluaciones, kriging + EI | mlr3mbo como BF_nuevo. 12 = diseño inicial (4 × 3 hiperparámetros). Se lanzó con 12 + 18 y se cortó en 18 (primigenia 170383): de la eval 8 a la 18 la mejor pasó de 581,47 a 581,76 M (+0,3 M), mientras que cambiar la semilla mueve ~10 M; las 12 restantes costaban ~10–12 h. Todas las de 4 semillas cayeron entre 570,7 y 581,8 M |
 | `learning_rate = 0.05` | El "acotado" de Denicolay: misma AUC que 0,005 con ~1/3 de los árboles |
 | `max_bin = 31`, `feature_fraction = 0.5`, `feature_fraction_bynode = 0.2`, `min_data_in_leaf = 0` | BF_nuevo |
 | Rangos: `num_iterations` 128–3000, `num_leaves` 32–2048, `min_sum_hessian_in_leaf` 1e-4–10 en escala log | La bayesiana busca el exponente (−4 a 1): así explora igual 0,001 que 1 |

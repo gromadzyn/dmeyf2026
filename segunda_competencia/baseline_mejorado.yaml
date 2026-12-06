@@ -39,7 +39,7 @@ fe:
 
 bayesiana:
   init: 12                        # diseno inicial de mlr3mbo (4 x 3 hiperparametros)
-  iteraciones: 18                 # iteraciones "inteligentes": 12 + 18 = 30 evaluaciones
+  iteraciones: 6                  # iteraciones "inteligentes": 12 + 6 = 18 evaluaciones (ver README)
   kmaldicion: 4                   # Denicolay: "3 o 4" contra la maldicion del ganador
   ksemillerio: 1
   ventana_suavizado: 1001         # frollmean centrado de la ganancia acumulada (wf-rare)

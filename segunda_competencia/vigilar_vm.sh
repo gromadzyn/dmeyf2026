@@ -9,7 +9,9 @@
 # CARPETA (por defecto bm_<primigenia>), LOG_BASE (nombre de los logs, por
 # defecto CARPETA), SCRIPT (por defecto segunda_competencia/baseline_mejorado.R,
 # relativo a ~/dmeyf), TOTAL (modelos de prod, por defecto 50), USUARIO (el de
-# la VM con ~/dmeyf, por defecto drguidoneurocirugia; en la imagen labo-image, ds).
+# la VM con ~/dmeyf, por defecto drguidoneurocirugia; en la imagen labo-image, ds),
+# LANZAR (comando a relanzar, desde ~/dmeyf, en vez de baseline_mejorado.R),
+# PATRON (lo que busca pgrep para saber si corre) y FIN (archivo que marca el fin).
 # Con la prod repartida: cuando esta parte termina y faltan modelos de la otra,
 # espera; cuando el bucket tiene los TOTAL, relanza una vez y esa corrida baja
 # los de la otra VM y arma el ensamble.
@@ -24,6 +26,9 @@ LOG_BASE=${LOG_BASE:-$CARPETA}
 SCRIPT=${SCRIPT:-segunda_competencia/baseline_mejorado.R}
 TOTAL=${TOTAL:-50}
 USUARIO=${USUARIO:-drguidoneurocirugia}
+LANZAR=${LANZAR:-}
+PATRON=${PATRON:-baseline_mejorado.R}
+FIN=${FIN:-exp/$CARPETA/prediccion_202108.csv}
 
 log() { echo "$(date -u '+%F %T') UTC  $*"; }
 
@@ -31,8 +36,8 @@ remoto() {
   gcloud compute ssh "$VM" --zone "$ZONA" --tunnel-through-iap --quiet \
     --command "sudo -iu $USUARIO bash -s" 2>/dev/null <<EOF
 cd ~/dmeyf || exit 1
-if [ -f exp/$CARPETA/prediccion_202108.csv ]; then echo ESTADO=TERMINADO; exit 0; fi
-if pgrep -f baseline_mejorado.R > /dev/null; then
+if [ -f $FIN ]; then echo ESTADO=TERMINADO; exit 0; fi
+if pgrep -f "$PATRON" > /dev/null; then
   echo "ESTADO=CORRIENDO \$(ls exp/$CARPETA/pred 2>/dev/null | wc -l) pred"
   exit 0
 fi
@@ -42,8 +47,12 @@ if [ -n "\$ultimo" ] && grep -q "prod: faltan" "\$ultimo"; then
   if [ "\$en_bucket" -lt $TOTAL ]; then echo "ESTADO=PARTE TERMINADA, espero a la otra (\$en_bucket de $TOTAL en el bucket)"; exit 0; fi
 fi
 n=2; while [ -e exp/${LOG_BASE}_r\$n.log ]; do n=\$((n+1)); done
-$ENV_EXTRA DMEYF_PRIMIGENIA=$PRIM DMEYF_ETAPA=todo nohup Rscript $SCRIPT \
-  > exp/${LOG_BASE}_r\$n.log 2>&1 < /dev/null &
+if [ -n "$LANZAR" ]; then
+  nohup $LANZAR > exp/${LOG_BASE}_r\$n.log 2>&1 < /dev/null &
+else
+  $ENV_EXTRA DMEYF_PRIMIGENIA=$PRIM DMEYF_ETAPA=todo nohup Rscript $SCRIPT \
+    > exp/${LOG_BASE}_r\$n.log 2>&1 < /dev/null &
+fi
 disown
 echo "ESTADO=RELANZADO log exp/${LOG_BASE}_r\$n.log"
 EOF
@@ -61,7 +70,7 @@ while true; do
     RUNNING)
       out=$(remoto)
       case "$out" in
-        *ESTADO=TERMINADO*) log "termino: esta exp/$CARPETA/prediccion_202108.csv"; exit 0 ;;
+        *ESTADO=TERMINADO*) log "termino: esta $FIN"; exit 0 ;;
         *ESTADO=*) log "${out#*ESTADO=}" ;;
         *) log "sin respuesta por SSH (puede estar booteando)" ;;
       esac ;;

@@ -1247,7 +1247,8 @@ etapa_wfpred <- function() {
   if (!file.exists(ARCH_ELEGIDOS)) stop("No esta ", ARCH_ELEGIDOS, ": el walk-forward no termino", call. = FALSE)
   elegidos <- fread(ARCH_ELEGIDOS, sep = "\t")
   n_top <- min(as.integer(Sys.getenv("DMEYF_WFPRED_TOP", "1")), nrow(elegidos))
-  wf_log <- fread(ARCH_WF_LOG, sep = "\t")
+  # con hiperparametros reusados de otra corrida (sin wf propio) no hay WF_log.txt
+  wf_log <- if (file.exists(ARCH_WF_LOG)) fread(ARCH_WF_LOG, sep = "\t") else data.table(fold = integer(0), rank_bo = integer(0), ganancia = numeric(0))
   semillas_wf <- sortear_primos(config$bayesiana$kmaldicion * config$bayesiana$ksemillerio)[
     seq_len(config$bayesiana$ksemillerio)]
   dir.create("wfpred", showWarnings = FALSE)
@@ -1266,6 +1267,7 @@ etapa_wfpred <- function() {
       prob <- prob / length(semillas_wf)
       g <- ganancia_suave(prob, datos$clase_test)
       g_wf <- wf_log[fold == k & rank_bo == elegidos$rank_bo[t], ganancia]
+      if (length(g_wf) != 1) g_wf <- NA_real_
       saveRDS_atomico(data.table(numero_de_cliente = datos$cliente_test, prob = prob,
                                  clase_ternaria = datos$clase_test),
                       sprintf("wfpred/wfpred_fold%d_top%d.rds", k, t))

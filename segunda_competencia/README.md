@@ -15,6 +15,8 @@ con `kmaldicion` y la ganancia suavizada.
 | `entregas.R` | Arma los archivos de entrega (lo usan los dos scripts) |
 | `baseline_epicbase.yaml` | Variante epic **sin** el FE agregado (sin intrames, lag 12, media histórica, intervalo ni borrado de las 3 variables; quedan data quality y lags/deltas 1 y 2). Misma primigenia = mismo undersampling que `epic_<primigenia>`: aísla el efecto del FE. Va a `exp/epicbase_<primigenia>` |
 | `ensamblar_primigenias.R` | Promedia las predicciones de varias corridas. `DMEYF_PROMEDIO=rank` promedia rankings (percentiles) y `DMEYF_PESOS` da un peso por corrida |
+| `evaluar_pesos.R` | Grilla de pesos por familia (bm, epic, epicbase): ganancia por mes cortando en 9.000–13.000 envíos y suavizada, con promedio y peor mes de 202105–202106 |
+| `reuso.sh` (y su primera versión `epic_reuso.sh`) | Otra primigenia de epic o bm **reusando los hiperparámetros** que eligió otra corrida (`WF_elegidos.txt`), sin bayesiana ni wf propios: semillerío de primigenias. Reusa la caché de datos de la otra familia (bm y epic tienen el mismo FE), admite `DMEYF_PARTE` y al final corre `wfpred` |
 | `evaluar_ensambles.R` | Ganancia por mes (202106, 202105, 202104) de cada corrida y de sus ensambles, con las predicciones que deja la etapa `wfpred` |
 | `vigilar_vm.sh` | Vigía local de una VM spot: la prende si GCP la apaga y relanza el script si no corre. Con la prod repartida espera los modelos de la otra parte y relanza una vez para el ensamble |
 | `dividir_prod.sh` | Lo que se usó para repartir la prod de `bm_172877` entre dos VMs (`DMEYF_PARTE`) cuando se liberó una |
@@ -138,6 +140,12 @@ Promediando probabilidades, el top 11.000 de bm_170383 + epic_170383 coincide 99
 solo: bm no pesa. Promediando rankings coincide 94 % con cada uno. Dentro de una misma familia
 (semillas o primigenias de bm) se sigue promediando probabilidades. Dato: dos primigenias de bm
 coinciden 89,5 % en el top 11.000, casi lo mismo que bm vs epic (88,3 %).
+
+**Resultados (predicciones de los folds, etapa `wfpred`)**: ensamblar bm y epic por rankings
+gana ~8 M sobre la mejor familia sola y 15–24 M sobre cada corrida sola, en 202105–202106 y
+cortando en 11.000. La meseta va de 0,4 a 0,6 de peso para epic. `epicbase` (epic sin el FE
+agregado) rinde 15–23 M menos que epic en esos meses y la grilla le da peso 0: **el FE
+agregado ayuda**.
 
 ```bash
 DMEYF_PROMEDIO=rank DMEYF_PESOS=1,1,1,1 Rscript segunda_competencia/ensamblar_primigenias.R \

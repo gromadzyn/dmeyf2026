@@ -173,3 +173,9 @@ minutos. En modo rápido la media histórica se verifica contra la función de G
   elegido (11.000 por defecto). El formato no está confirmado: se generan los dos.
 - `baseline_mejorado.yaml` (copia), `config_usada.yaml`, `commit_*.txt`.
 
+## Entrega final (2026-12-09)
+
+`armar_final.sh`: promedio de rankings de 9 corridas, epic 0,5 (epic_170383, 172877, 314159, 999983, 423823) y
+bm 0,5 (bm_170383, 423823, 172877, 314159), corte 11000 envios. Las corridas que no son 170383 reusan los
+hiperparametros del walk-forward de la 170383 de su familia. Pesos elegidos con `evaluar_pesos.R` sobre 202106
+y 202105: la meseta 0,4-0,6 de epic da 410-412 M (ruido +-3 M), contra 409 solo bm y 398 solo epic; 0,5 es el centro.

@@ -12,6 +12,9 @@
 #   wf     chequeo walk-forward: top 10 de la bayesiana x 3 folds -> elige 5
 #   prod   5 elegidos x 10 semillas, entrena 201907-202106, predice 202108
 #   todo   las cuatro seguidas (por defecto)
+#   wfpred (aparte, despues de wf) reentrena los DMEYF_WFPRED_TOP (1) mejores del
+#          walk-forward en los 3 folds con las mismas semillas del wf y guarda
+#          las probabilidades en wfpred/: sirve para medir ensambles por mes
 # Todas son reanudables: si se cortan, se vuelven a lanzar igual.
 #
 # Variables de entorno:
@@ -67,8 +70,8 @@ DIR_SCRIPT <- if (length(archivo_script) == 1) dirname(normalizePath(archivo_scr
 source(file.path(DIR_SCRIPT, "entregas.R"))
 
 ETAPA <- Sys.getenv("DMEYF_ETAPA", "todo")
-if (!ETAPA %in% c("datos", "bo", "wf", "prod", "todo")) {
-  stop("DMEYF_ETAPA tiene que ser datos, bo, wf, prod o todo (no '", ETAPA, "')")
+if (!ETAPA %in% c("datos", "bo", "wf", "prod", "todo", "wfpred")) {
+  stop("DMEYF_ETAPA tiene que ser datos, bo, wf, prod, todo o wfpred (no '", ETAPA, "')")
 }
 RAPIDO <- Sys.getenv("DMEYF_RAPIDO", "0") == "1"
 
@@ -1230,6 +1233,53 @@ importancia_lgbm <- function(modelo, archivo) {
 }
 
 # =========================================================================
+# ETAPA wfpred
+# =========================================================================
+#
+# El wf guarda solo la ganancia. Para medir ensambles entre corridas en los
+# meses con clase (202104-202106) hacen falta las probabilidades: se
+# reentrenan los mejores del walk-forward, igual que en el wf (mismas
+# semillas, mismo promedio), y se guarda una rds por (fold, configuracion)
+# con numero_de_cliente, prob y clase_ternaria. La ganancia se compara con
+# WF_log.txt como control de que el modelo es el mismo.
+
+etapa_wfpred <- function() {
+  if (!file.exists(ARCH_ELEGIDOS)) stop("No esta ", ARCH_ELEGIDOS, ": el walk-forward no termino", call. = FALSE)
+  elegidos <- fread(ARCH_ELEGIDOS, sep = "\t")
+  n_top <- min(as.integer(Sys.getenv("DMEYF_WFPRED_TOP", "1")), nrow(elegidos))
+  wf_log <- fread(ARCH_WF_LOG, sep = "\t")
+  semillas_wf <- sortear_primos(config$bayesiana$kmaldicion * config$bayesiana$ksemillerio)[
+    seq_len(config$bayesiana$ksemillerio)]
+  dir.create("wfpred", showWarnings = FALSE)
+  trabajos <- CJ(fold = seq_along(FOLDS), top = seq_len(n_top))
+  trabajos[, archivo := sprintf("wfpred/wfpred_fold%d_top%d.rds", fold, top)]
+  pendientes <- trabajos[!file.exists(archivo)]
+  bitacora(paste0("wfpred: ", nrow(trabajos), " entrenamientos, ", nrow(pendientes), " pendientes | ",
+                  length(semillas_wf), " semilla(s) por modelo"))
+  for (k in unique(pendientes$fold)) {
+    datos <- armar_particion_datos(FOLDS[[k]])
+    for (t in pendientes[fold == k, top]) {
+      t0 <- Sys.time()
+      hp <- hp_de_fila(elegidos[t])
+      prob <- 0
+      for (sm in semillas_wf) prob <- prob + entrenar_y_predecir(hp, sm, datos)$prob
+      prob <- prob / length(semillas_wf)
+      g <- ganancia_suave(prob, datos$clase_test)
+      g_wf <- wf_log[fold == k & rank_bo == elegidos$rank_bo[t], ganancia]
+      saveRDS_atomico(data.table(numero_de_cliente = datos$cliente_test, prob = prob,
+                                 clase_ternaria = datos$clase_test),
+                      sprintf("wfpred/wfpred_fold%d_top%d.rds", k, t))
+      bitacora(sprintf("wfpred: fold %d (test %d) top %d (puesto %d en la BO): ganancia %.3f M (en el wf %.3f M) | %.1f min",
+                       k, FOLDS[[k]]$test, t, elegidos$rank_bo[t], g$ganancia, g_wf, minutos(t0)))
+      subir_checkpoints()
+      subir_archivos(ARCH_BITACORA)
+    }
+    rm(datos); gc(full = TRUE, verbose = FALSE)
+  }
+  liberar_cache()
+}
+
+# =========================================================================
 # Ejecucion
 # =========================================================================
 
@@ -1238,5 +1288,6 @@ if (ETAPA %in% c("datos", "todo")) invisible(etapa_datos())
 if (ETAPA %in% c("bo", "todo")) invisible(etapa_bo())
 if (ETAPA %in% c("wf", "todo")) invisible(etapa_wf())
 if (ETAPA %in% c("prod", "todo")) invisible(etapa_prod())
+if (ETAPA == "wfpred") invisible(etapa_wfpred())
 bitacora(paste0("Fin etapa ", ETAPA, " en ", round(minutos(t_inicio), 1), " min"))
 subir_archivos(c(ARCH_BITACORA, ARCH_COMMIT, ARCH_CONFIG_USADA, "baseline_mejorado.yaml", "particiones.txt"))

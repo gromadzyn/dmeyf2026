@@ -13,7 +13,12 @@ con `kmaldicion` y la ganancia suavizada.
 | `baseline_mejorado.yaml` | Toda la configuración (meses, FE, bayesiana, LightGBM) |
 | `baseline_epic.yaml` | Variante con los hiperparámetros y el semillerío de `wf-epic` (árboles 32 × 32, lr 0,1–1,5, 32 semillas dentro de la BO, maldición 3, 128 semillas en producción) sobre este mismo pipeline. Se usa con `DMEYF_YAML=segunda_competencia/baseline_epic.yaml` y va a `exp/epic_<primigenia>` |
 | `entregas.R` | Arma los archivos de entrega (lo usan los dos scripts) |
-| `ensamblar_primigenias.R` | Promedia las predicciones de varias primigenias |
+| `baseline_epicbase.yaml` | Variante epic **sin** el FE agregado (sin intrames, lag 12, media histórica, intervalo ni borrado de las 3 variables; quedan data quality y lags/deltas 1 y 2). Misma primigenia = mismo undersampling que `epic_<primigenia>`: aísla el efecto del FE. Va a `exp/epicbase_<primigenia>` |
+| `ensamblar_primigenias.R` | Promedia las predicciones de varias corridas. `DMEYF_PROMEDIO=rank` promedia rankings (percentiles) y `DMEYF_PESOS` da un peso por corrida |
+| `evaluar_ensambles.R` | Ganancia por mes (202106, 202105, 202104) de cada corrida y de sus ensambles, con las predicciones que deja la etapa `wfpred` |
+| `vigilar_vm.sh` | Vigía local de una VM spot: la prende si GCP la apaga y relanza el script si no corre. Con la prod repartida espera los modelos de la otra parte y relanza una vez para el ensamble |
+| `dividir_prod.sh` | Lo que se usó para repartir la prod de `bm_172877` entre dos VMs (`DMEYF_PARTE`) cuando se liberó una |
+| `estabilidad_pred.R`, `informe_corrida.py`, `informe_comparacion.py` | Informes de una corrida y comparación bm vs epic (PDFs en esta carpeta) |
 
 ## Etapas
 
@@ -26,6 +31,7 @@ lanzar sola, en otra VM, y es **reanudable**: si se corta, se relanza igual y si
 | `bo` | Bayesiana (12 + 6 = 18 evaluaciones) en el fold 3 | `BO_log.txt`, `BO_top.txt`, `BO_bordes.txt` |
 | `wf` | Top 10 de la bayesiana × 3 folds, 1 semilla → elige 5 | `wf/`, `WF_log.txt`, `WF_reporte.txt`, `WF_elegidos.txt` |
 | `prod` | 5 elegidos × 10 semillas = 50 modelos, predice 202108 | `pred/`, `prediccion_202108.csv`, `entregas/`, `importancia_top1_s*.txt` |
+| `wfpred` | (aparte, no entra en `todo`) reentrena los `DMEYF_WFPRED_TOP` (1) mejores del wf en los 3 folds con las mismas semillas y guarda las probabilidades. La ganancia se compara con `WF_log.txt`: reproduce exacto | `wfpred/wfpred_fold<k>_top<i>.rds` |
 
 Particiones (las imprime el script y quedan en `particiones.txt`):
 
@@ -125,6 +131,18 @@ Rscript segunda_competencia/ensamblar_primigenias.R exp/bm_170383 exp/bm_<otra> 
 ```
 
 Cada primigenia tiene su carpeta y su propia caché (el undersampling depende de la semilla).
+
+**Ensamblar bm con epic: promediar rankings, no probabilidades.** Las escalas son muy
+distintas: en el puesto 11.000, bm da 0,0008 y epic 0,26 (bm tiene casi todo pegado a 0 y a 1).
+Promediando probabilidades, el top 11.000 de bm_170383 + epic_170383 coincide 99,4 % con epic
+solo: bm no pesa. Promediando rankings coincide 94 % con cada uno. Dentro de una misma familia
+(semillas o primigenias de bm) se sigue promediando probabilidades. Dato: dos primigenias de bm
+coinciden 89,5 % en el top 11.000, casi lo mismo que bm vs epic (88,3 %).
+
+```bash
+DMEYF_PROMEDIO=rank DMEYF_PESOS=1,1,1,1 Rscript segunda_competencia/ensamblar_primigenias.R \
+  exp/bm_170383 exp/bm_423823 exp/bm_172877 exp/epic_170383
+```
 
 ### Modo rápido
 

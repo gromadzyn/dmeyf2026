@@ -1,0 +1,102 @@
+# Variante "epicbase": baseline_epic.yaml SIN los agregados de FE (solo data
+# quality y lags/deltas 1 y 2 del baseline, sin borrar variables). Sirve para
+# medir si el FE agregado ayuda o empeora con los arboles chicos de wf-epic.
+# Uso: DMEYF_YAML=segunda_competencia/baseline_epicbase.yaml
+#
+# Variante "epic" de baseline_mejorado.R: los hiperparametros y el semillerio
+# de wf-epic (germandasr/DMEyF_Exp_Colaborativos, wf-epic/config-epic.yaml)
+# sobre el pipeline de baseline_mejorado (mismos datos, FE, folds y etapas).
+# Uso: DMEYF_YAML=segunda_competencia/baseline_epic.yaml
+# Solo cambia lo marcado con [epic]; el resto es igual a baseline_mejorado.yaml.
+
+experimento: "epicbase"           # [epicbase] carpeta exp/epicbase_<primigenia>[_rapido]
+semilla_primigenia: 170383        # se pisa con DMEYF_PRIMIGENIA
+dataset: "competencia_02_crudo.csv.gz"
+
+ganancia:
+  acierto: 1072500
+  error: -27500
+
+meses:
+  test_fold1: 202106
+  ventana_meses: 24
+  gap_meses: 1
+  folds_test: 3
+  fold_bo: 3
+  future: 202108
+
+undersampling: 0.10
+
+# wf-epic no borra estas 3 variables (el profe lo aclaro al publicarlo); aca si
+fe:
+  borrar: []                      # [epicbase] no se borra nada
+  intrames: false                 # [epicbase]
+  lags: [1, 2]                    # [epicbase] solo los del baseline
+  media_hist: false               # [epicbase]
+  intervalo_pred: false           # [epicbase]
+  nivel_confianza: 0.95
+  ponderar_meses: false
+
+bayesiana:
+  init: 8                         # [epic] 4 x 2 hiperparametros
+  iteraciones: 10                 # [epic] iteraciones inteligentes
+  kmaldicion: 3                   # [epic]
+  ksemillerio: 32                 # [epic] semillerio DENTRO de la bayesiana (y en el wf)
+  ventana_suavizado: 1001
+  aviso_borde: 0.05
+  hs:                             # [epic] arboles fijos de 32 x 32; se busca lr y hessian
+    learning_rate: {min: 0.1, max: 1.5}
+    min_sum_hessian_in_leaf: {min: 1.0e-2, max: 100.0, log: true}
+
+wf:
+  top_bo: 10
+  top_prod: 1                     # [epic] produccion con la mejor (aca, la mejor del walk-forward)
+
+produccion:
+  semillas: 128                   # [epic]
+  envios: 11000
+  cortes: {desde: 10000, hasta: 12000, paso: 500}
+
+lgbm:
+  boosting: "gbdt"
+  objective: "binary"
+  metric: "auc"
+  feature_pre_filter: false
+  first_metric_only: false
+  boost_from_average: true
+  force_row_wise: true
+  deterministic: true
+  verbosity: -100
+  max_depth: -1
+  min_gain_to_split: 0.0
+  lambda_l1: 0.0
+  lambda_l2: 0.0
+  max_bin: 31
+  bagging_fraction: 1.0
+  pos_bagging_fraction: 1.0
+  neg_bagging_fraction: 1.0
+  is_unbalance: false
+  scale_pos_weight: 1.0
+  drop_rate: 0.1
+  max_drop: 50
+  skip_drop: 0.5
+  extra_trees: false
+  early_stopping: 0
+  min_data_in_leaf: 0
+  feature_fraction: 0.5
+  feature_fraction_bynode: 0.2
+  num_iterations: 32              # [epic] fijo
+  num_leaves: 32                  # [epic] fijo
+  learning_rate: 0.1              # [epic] lo pisa la bayesiana
+
+rapido:
+  clientes: 5000
+  bayesiana:
+    init: 4                       # el kriging necesita mas puntos que hiperparametros (2)
+    iteraciones: 2
+    ksemillerio: 4
+  wf:
+    top_bo: 2
+    top_prod: 1
+  produccion:
+    semillas: 4

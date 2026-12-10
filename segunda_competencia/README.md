@@ -1,4 +1,4 @@
-gromadzyn@gmail.com Baseline mejorado: segunda competencia DMEyF 2026
+Baseline mejorado: segunda competencia DMEyF 2026
 
 Predice las BAJA+2 de **202108** con LightGBM. Entrega: miércoles 9-dic antes de las 23:59.
 Ganancia: +1.072.500 por cada BAJA+2 enviado, −27.500 por cualquier otro.
@@ -147,61 +147,3 @@ minutos. En modo rápido la media histórica se verifica contra la función de G
   elegido (11.000 por defecto). El formato no está confirmado: se generan los dos.
 - `baseline_mejorado.yaml` (copia), `config_usada.yaml`, `commit_*.txt`.
 
-## Decisiones y evidencia (para el oral)
-
-### Datos y features
-
-| Decisión | Evidencia / motivo |
-|---|---|
-| Clase ternaria y data quality iguales a BF_nuevo | No cambiar la definición de la clase. Data quality: una variable con todos ceros y ningún NA en un mes es un dato faltante (ej. `ccajas_depositos` en 202105), no un cero |
-| Borrar `internet`, `tmobile_app`, `cmobile_app_trx` | Cambian de medición en 202010. Experimento de ponderación temporal, grupo A: borrarlas sumó ~+13 M al baseline |
-| FE intrames (21 variables) | Experimento FE intrames: +4,6 M, ganó en 6/6 primigenias. `ctrx_quarter_norm` fue la variable n.º 1 |
-| Totales Visa+Master con NA ignorados | Un cliente sin Master tiene NA en `Master_*`: su total es lo de Visa. NA solo si las dos son NA. Ratios: NA si el denominador es 0 o NA |
-| Lags y deltas 1, 2 y 12, por observación | 1 y 2 del baseline. 12: experimento FE histórico (E3), ganó en los 4 meses del walk-forward, +6,7 M de media |
-| NA del lag 12 se dejan como NA | Imputarlos o sacar esas filas empeoró (E3). En el fold 3, de 201903 a 201912 el lag 12 es todo NA |
-| Media histórica + intervalo de predicción (t de Student, 95 %) | Exp_24 de Germán Reintgen (FE histórico, grupo B). Misma fórmula que su `agregar_intervalo_prediccion`, en el mismo dataset que los lags |
-| Media histórica con `frollsum` adaptativo, no con suma acumulada global | Vectorizado (sin `by = cliente`). Con la suma acumulada global menos la del inicio del cliente, en `mcuentas_saldo` la suma de `x²` llega a 6e18 y el desvío sale mal (más del 1 %) en 24.507 filas: medido. `frollsum(algo = "exact")` con ventana = posición dentro del cliente suma solo dentro del cliente. Verificado contra la función de Germán: diferencia 0 en las 170 variables (modo rápido) y en `mcuentas_saldo`, `mpasivos_margen` y `Visa_msaldototal` (dataset completo), y a mano en 3 clientes |
-| No ponderar meses (`ponderar_meses: false`) | La ganancia de ponderar venía casi toda de neutralizar las 3 variables borradas |
-| Undersampling antes de los lags | El dataset completo con ~1.700 columnas no entra cómodo en RAM. Los lags se calculan con toda la historia y se guardan solo las filas usadas: el resultado es el mismo que hacer los lags primero |
-| `numero_de_cliente` y `foto_mes` quedan como variables | Como BF_nuevo (solo saca la clase) |
-
-### Validación y bayesiana
-
-| Decisión | Evidencia / motivo |
-|---|---|
-| Walk-forward de la cátedra: 24 meses, 1 de gap, 1 de test | Diapositiva "Validación / esquema de folds". La ventana fija iguala el tamaño del entrenamiento en la bayesiana y en producción: no hay que reescalar `min_sum_hessian_in_leaf` (el `hp_conversion` de wf-rare) |
-| Sin holdout 70/30 (cambio respecto de BF_nuevo) | Se valida contra un mes entero posterior, como wf-rare: mide lo que pasa en producción (predecir un mes que no se vio) |
-| Bayesiana en un solo fold, el 3 (test 202104) | Mismo mes que Denicolay ("se re pudrió") y wf-rare. Un fold y no 3 para no triplicar el costo |
-| Métrica: ganancia máxima suavizada (media móvil de 1001 envíos) | wf-rare. El máximo crudo cae en un pico de ruido. Se mide la ganancia, no la AUC: es lo que se premia |
-| `kmaldicion = 4` | Denicolay ("3 o 4"). Un punto que supera al mejor se re-entrena con 3 semillas más y se queda con el peor valor: la maldición del ganador |
-| 12 + 6 = 18 evaluaciones, kriging + EI | mlr3mbo como BF_nuevo. 12 = diseño inicial (4 × 3 hiperparámetros). Se lanzó con 12 + 18 y se cortó en 18 (primigenia 170383): de la eval 8 a la 18 la mejor pasó de 581,47 a 581,76 M (+0,3 M), mientras que cambiar la semilla mueve ~10 M; las 12 restantes costaban ~10–12 h. Todas las de 4 semillas cayeron entre 570,7 y 581,8 M |
-| `learning_rate = 0.05` | El "acotado" de Denicolay: misma AUC que 0,005 con ~1/3 de los árboles |
-| `max_bin = 31`, `feature_fraction = 0.5`, `feature_fraction_bynode = 0.2`, `min_data_in_leaf = 0` | BF_nuevo |
-| Rangos: `num_iterations` 128–3000, `num_leaves` 32–2048, `min_sum_hessian_in_leaf` 1e-4–10 en escala log | La bayesiana busca el exponente (−4 a 1): así explora igual 0,001 que 1 |
-| Aviso de bordes (top 5 a menos del 5 % de un borde) | La cátedra recomienda ampliar el rango en ese caso. Se mide en la escala de búsqueda |
-| Walk-forward del top 10 en 3 folds, se eligen los 5 de mejor promedio | La bayesiana elige mirando un mes. 202105 y 202106 no los vio: el chequeo ataca el "se re pudrió" con 30 entrenamientos extra. El reporte trae también el promedio de esos dos meses solos, porque el fold 3 es el mes que usó la bayesiana para elegir |
-| Semillas: primos sorteados con la primigenia (`generate_primes` + `sample`) | BF_nuevo. Las 4 de la maldición son las 4 primeras de las 10 de producción (mismo sorteo). El walk-forward usa las `ksemillerio` primeras (en esta configuración, la primera) |
-
-### Producción
-
-| Decisión | Evidencia / motivo |
-|---|---|
-| 5 configuraciones × 10 semillas = 50 modelos | Denicolay ("se re pudrió") y Laura: el top 1 de la bayesiana no predice el futuro |
-| Promedio de probabilidades | Laura: rindió más que promediar rankings |
-| Un único undersampling; entre semillas cambia solo la semilla de LightGBM | Así la diferencia entre modelos es solo la semilla y la configuración |
-| Entrena 201907–202106, gap 202107, predice 202108 | La misma ventana de 24 meses, corrida hasta el final |
-| Corte por defecto 11.000 | La meseta de la primera competencia (que predijo el mismo 202108) estuvo en ~10.750–11.500 |
-| Ensamblar primigenias (opcional) | +4 a +10 M en el experimento de selección de meses |
-
-### Lo que no se hace
-
-- No se cambia la fórmula de ganancia ni la definición de `clase_ternaria`.
-- No se usan pesos para BAJA+1: el experimento colaborativo no mostró mejora.
-- No se eligen hiperparámetros ni corte mirando 202108 (no tiene clase).
-- No se excluyen meses del entrenamiento (problema "Meses de entrenamiento", diapositivas 198–256). Grupo 5B:
-  sacar 202001–202101 (baja proporción de bajas) dio +2,5 M y ganó en 5 de 6 primigenias, pero
-  no es significativo (Wilcoxon p = 0,156; Holm 0,219), y sin ASPO (202003–202012) dio +1,1 M, tampoco
-  significativo; sacar los últimos meses empata (1–3) o pierde (4 o más). Midieron solo 202106 y
-  ellos mismos dicen no saber si se extrapola a agosto. Grupo 5A: sacar 8 meses "rotos" ganó +11,9 M
-  en 202106 pero perdió −8,9 M en 202104: el efecto se da vuelta según el mes. Además, en la ventana
-  fija de 24 meses sacar 202001–202101 deja ~11 meses de entrenamiento.

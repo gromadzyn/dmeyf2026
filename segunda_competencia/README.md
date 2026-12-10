@@ -1,4 +1,4 @@
-# Baseline mejorado: segunda competencia DMEyF 2026
+gromadzyn@gmail.com Baseline mejorado: segunda competencia DMEyF 2026
 
 Predice las BAJA+2 de **202108** con LightGBM. Entrega: miércoles 9-dic antes de las 23:59.
 Ganancia: +1.072.500 por cada BAJA+2 enviado, −27.500 por cualquier otro.
@@ -205,16 +205,3 @@ minutos. En modo rápido la media histórica se verifica contra la función de G
   ellos mismos dicen no saber si se extrapola a agosto. Grupo 5A: sacar 8 meses "rotos" ganó +11,9 M
   en 202106 pero perdió −8,9 M en 202104: el efecto se da vuelta según el mes. Además, en la ventana
   fija de 24 meses sacar 202001–202101 deja ~11 meses de entrenamiento.
-
-### Para tener en cuenta en la defensa
-
-- **El promedio del walk-forward no es del todo independiente**: 1/3 es 202104, el mes con que
-  la bayesiana eligió el top 10. Por eso el reporte muestra también el promedio de 202105 y 202106.
-- **Una semilla por fold es ruidosa**: entre configuraciones del top 10, la diferencia puede ser
-  del orden del ruido de una semilla.
-- **La maldición penaliza a los que ganan**: en el top de la bayesiana, los puntos que superaron
-  al mejor guardan el peor de 4 semillas y el resto su único valor. El walk-forward los vuelve
-  a medir a todos igual.
-- **Reproducibilidad**: semillas fijas, `deterministic = TRUE` y `force_row_wise = TRUE`. En la
-  prueba, la misma bayesiana con 1 y con 16 hilos dio los mismos valores. LightGBM no lo
-  garantiza en general con otra cantidad de hilos.
